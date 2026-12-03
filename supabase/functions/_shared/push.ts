@@ -117,6 +117,10 @@ function normalizePrefEntry(
       : Number(fallback.days_before) || 2
   }
   if (base.customized) out.customized = true
+  if (base.updated_by === "owner" || base.updated_by === "partner") {
+    out.updated_by = base.updated_by
+  }
+  if (base.updated_at) out.updated_at = String(base.updated_at)
 
   if (!hasSchedule) {
     delete out.frequency

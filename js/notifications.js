@@ -1,5 +1,9 @@
 import { loadHeader } from "./header.js?v=14"
-import { acceptPendingInvites, listAcceptedPartnersForMe } from "./partnerLinks.js?v=14"
+import {
+  acceptPendingInvites,
+  listAcceptedPartnersForMe,
+  listMyInvites
+} from "./partnerLinks.js?v=14"
 import { fetchUserProfile, isProfileComplete } from "./profile.js?v=14"
 import {
   fetchNotificationPrefs,
@@ -15,7 +19,7 @@ import {
   DEFAULT_HOUR_PRESETS,
   MAX_FREQUENCY,
   OWNER_PARTNER_SCHEDULE_MAP
-} from "./notificationPrefs.js?v=19"
+} from "./notificationPrefs.js?v=20"
 
 const supabase = window.supabaseClient
 
@@ -202,14 +206,40 @@ function readPrefsFromForm(base) {
       delete next.hours
     }
 
-    // Partner saving Receive schedule = they own the times from now on.
-    if (key.startsWith("receive_partner_") && row.dataset.hasSchedule === "1") {
+    // Partner saving Receive = their choices are the live settings.
+    if (key.startsWith("receive_partner_")) {
       next.customized = true
+      next.updated_by = "partner"
+      next.updated_at = new Date().toISOString()
     }
 
     prefs[key] = next
   })
   return prefs
+}
+
+function formatUpdatedBy(cfg) {
+  if (cfg?.updated_by === "partner") {
+    return "Last changed by partner — these are the current settings"
+  }
+  if (cfg?.updated_by === "owner") {
+    return "Last changed by you — partner can still override"
+  }
+  return "Using your defaults until partner changes them"
+}
+
+function setPartnerRowMeta(row, receiveCfg) {
+  const statusEl = row.querySelector("[data-partner-status]")
+  const byEl = row.querySelector("[data-updated-by]")
+  const on = Boolean(receiveCfg?.on)
+  if (statusEl) {
+    statusEl.textContent = on ? "Receiving: On" : "Receiving: Off"
+    statusEl.classList.toggle("is-on", on)
+    statusEl.classList.toggle("is-off", !on)
+  }
+  if (byEl) {
+    byEl.textContent = formatUpdatedBy(receiveCfg)
+  }
 }
 
 async function applyOwnerScheduleDefaultsForPartner(supabase, ownerId, prefs) {
@@ -225,7 +255,7 @@ async function applyOwnerScheduleDefaultsForPartner(supabase, ownerId, prefs) {
   const next = mergePrefs(prefs)
   for (const receiveKey of Object.values(OWNER_PARTNER_SCHEDULE_MAP)) {
     const current = next[receiveKey] || {}
-    if (current.customized) continue
+    if (current.customized || current.updated_by === "partner") continue
     const suggested = data[receiveKey]
     if (!suggested) continue
     const frequency = clampFrequency(suggested.frequency, 1)
@@ -236,6 +266,73 @@ async function applyOwnerScheduleDefaultsForPartner(supabase, ownerId, prefs) {
     }
   }
   return next
+}
+
+async function loadPartnerLiveSettingsOntoOwnerForm(supabase, partnerId, prefs) {
+  if (!partnerId) return prefs
+  const { data, error } = await supabase.rpc(
+    "get_partner_receive_alert_settings",
+    { p_partner_id: partnerId }
+  )
+  if (error || !data || typeof data !== "object") {
+    if (error) console.error("get_partner_receive_alert_settings:", error)
+    return prefs
+  }
+
+  const next = mergePrefs(prefs)
+  document.querySelectorAll("#forPartnerSection [data-pref]").forEach((row) => {
+    const ownerKey = row.dataset.pref
+    const receiveKey = row.dataset.receiveKey
+    const receiveCfg = data[receiveKey] || {}
+    setPartnerRowMeta(row, receiveCfg)
+
+    // Show partner's live schedule in the form (days_before stays owner's).
+    if (row.dataset.hasSchedule === "1" && Array.isArray(receiveCfg.hours)) {
+      const frequency = clampFrequency(receiveCfg.frequency, 1)
+      const freqEl = row.querySelector("[data-key='frequency']")
+      if (freqEl) freqEl.value = String(frequency)
+      renderHourSlots(row, normalizeHours(receiveCfg.hours, frequency))
+      if (next[ownerKey]) {
+        next[ownerKey] = {
+          ...next[ownerKey],
+          frequency,
+          hours: normalizeHours(receiveCfg.hours, frequency)
+        }
+      }
+    }
+  })
+  return next
+}
+
+async function syncOwnerScheduleToPartners(supabase, prefs) {
+  const { data: { session } } = await supabase.auth.getSession()
+  if (!session?.access_token) return
+
+  const schedules = {}
+  for (const ownerKey of Object.keys(OWNER_PARTNER_SCHEDULE_MAP)) {
+    const cfg = prefs[ownerKey]
+    if (!cfg) continue
+    schedules[ownerKey] = {
+      frequency: clampFrequency(cfg.frequency, 1),
+      hours: normalizeHours(cfg.hours, clampFrequency(cfg.frequency, 1))
+    }
+  }
+
+  const res = await fetch(
+    `${window.SUPABASE_URL}/functions/v1/sync-partner-alert-schedule`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${session.access_token}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ schedules })
+    }
+  )
+  if (!res.ok) {
+    const payload = await res.json().catch(() => ({}))
+    throw new Error(payload.error || "Could not sync schedule to partner")
+  }
 }
 
 function setDetailsVisible(on) {
@@ -324,6 +421,29 @@ async function initNotifications() {
   }
 
   applyPrefsToForm(prefs)
+
+  let acceptedPartnerId = null
+  if (hasOwnData) {
+    const myInvites = await listMyInvites(supabase, user)
+    const accepted = myInvites.find((i) => i.status === "accepted" && i.partner_id)
+    acceptedPartnerId = accepted?.partner_id || null
+    if (acceptedPartnerId) {
+      prefs = await loadPartnerLiveSettingsOntoOwnerForm(
+        supabase,
+        acceptedPartnerId,
+        prefs
+      )
+    } else {
+      document.querySelectorAll("#forPartnerSection [data-pref]").forEach((row) => {
+        setPartnerRowMeta(row, null)
+        const byEl = row.querySelector("[data-updated-by]")
+        if (byEl) {
+          byEl.textContent = "No accepted partner yet — these are your defaults"
+        }
+      })
+    }
+  }
+
   wireRowInteractions()
 
   const master = document.getElementById("masterEnabled")
@@ -340,6 +460,7 @@ async function initNotifications() {
         await registerPushSubscription(supabase, selectedTimezone())
         enabled = true
         await saveNotificationPrefs(supabase, user.id, true, prefs)
+        if (hasOwnData) await syncOwnerScheduleToPartners(supabase, prefs)
         setDetailsVisible(true)
         showMsg("Notifications enabled on this device.")
       } catch (err) {
@@ -373,6 +494,16 @@ async function initNotifications() {
     try {
       await registerPushSubscription(supabase, prefs.schedule.timezone)
       await saveNotificationPrefs(supabase, user.id, true, prefs)
+      if (hasOwnData) {
+        await syncOwnerScheduleToPartners(supabase, prefs)
+        if (acceptedPartnerId) {
+          prefs = await loadPartnerLiveSettingsOntoOwnerForm(
+            supabase,
+            acceptedPartnerId,
+            prefs
+          )
+        }
+      }
       await flushDueNotifications(supabase)
       showMsg("Notification settings saved.")
     } catch (err) {

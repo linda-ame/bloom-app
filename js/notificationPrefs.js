@@ -139,6 +139,10 @@ function normalizePrefEntry(key, value, fallback) {
       Number.isFinite(d) ? Math.min(7, Math.max(1, Math.round(d))) : fallback.days_before || 2
   }
   if (base.customized) out.customized = true
+  if (base.updated_by === "owner" || base.updated_by === "partner") {
+    out.updated_by = base.updated_by
+  }
+  if (base.updated_at) out.updated_at = String(base.updated_at)
   return out
 }
 

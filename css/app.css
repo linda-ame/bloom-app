@@ -649,6 +649,30 @@ h3 {
   color: #b85c7a;
 }
 
+.notif-partner-status {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.notif-partner-status.is-on {
+  background: #e4f7ea;
+  color: #1f6b3a;
+}
+
+.notif-partner-status.is-off {
+  background: #f1eef3;
+  color: #6b5a75;
+}
+
+.notif-updated-by {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: #7a6a82;
+}
+
 .cal-day:hover:not(.cal-day-empty) {
   border-color: #b656fc;
 }

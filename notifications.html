@@ -15,7 +15,7 @@
   <meta name="theme-color" content="#ff6ca2">
 
   <title>Bloom - Notifications</title>
-  <link rel="stylesheet" href="css/app.css?v=18">
+  <link rel="stylesheet" href="css/app.css?v=20">
 </head>
 <body>
 
@@ -138,14 +138,16 @@
       <section id="forPartnerSection" class="settings-section hidden">
         <h2>Partner alert timing</h2>
         <p class="settings-desc">
-          Set when partner reminders should go out (days before, how often, and times).
-          Your partner chooses which alerts to receive and can change these times on their phone if they prefer.
+          These are the <strong>current</strong> times for your partner’s alerts. You can change days before / schedule; they choose on/off and can override times.
+          Each row shows whether they are receiving it and who last changed the schedule.
         </p>
 
-        <div class="notif-row" data-pref="partner_fertile_window" data-has-days="1" data-has-schedule="1" data-timing-only="1">
+        <div class="notif-row" data-pref="partner_fertile_window" data-receive-key="receive_partner_fertile_window" data-has-days="1" data-has-schedule="1" data-timing-only="1">
           <div class="notif-row-head">
             <span class="notif-row-label">Upcoming fertile window / last safe days</span>
+            <span class="notif-partner-status" data-partner-status></span>
           </div>
+          <p class="notif-updated-by" data-updated-by></p>
           <div class="notif-row-config">
             <div class="notif-config-field">
               <label>Days before</label>
@@ -163,10 +165,12 @@
           </div>
         </div>
 
-        <div class="notif-row" data-pref="partner_safe_after_fertile" data-has-days="1" data-has-schedule="1" data-timing-only="1">
+        <div class="notif-row" data-pref="partner_safe_after_fertile" data-receive-key="receive_partner_safe_after_fertile" data-has-days="1" data-has-schedule="1" data-timing-only="1">
           <div class="notif-row-head">
             <span class="notif-row-label">Last fertile days / upcoming safe days</span>
+            <span class="notif-partner-status" data-partner-status></span>
           </div>
+          <p class="notif-updated-by" data-updated-by></p>
           <div class="notif-row-config">
             <div class="notif-config-field">
               <label>Days before</label>
@@ -184,10 +188,12 @@
           </div>
         </div>
 
-        <div class="notif-row" data-pref="partner_period_expected" data-has-days="1" data-has-schedule="1" data-timing-only="1">
+        <div class="notif-row" data-pref="partner_period_expected" data-receive-key="receive_partner_period_expected" data-has-days="1" data-has-schedule="1" data-timing-only="1">
           <div class="notif-row-head">
             <span class="notif-row-label">Period expected soon</span>
+            <span class="notif-partner-status" data-partner-status></span>
           </div>
+          <p class="notif-updated-by" data-updated-by></p>
           <div class="notif-row-config">
             <div class="notif-config-field">
               <label>Days before</label>
@@ -204,12 +210,20 @@
             <div class="notif-hours-slots" data-hours></div>
           </div>
         </div>
+
+        <div class="notif-row" data-pref="partner_period_logged" data-receive-key="receive_partner_period_logged" data-timing-only="1">
+          <div class="notif-row-head">
+            <span class="notif-row-label">When I mark the start of my period</span>
+            <span class="notif-partner-status" data-partner-status></span>
+          </div>
+          <p class="notif-updated-by" data-updated-by></p>
+        </div>
       </section>
 
       <section id="receiveSection" class="settings-section hidden">
         <h2>Receive from partner</h2>
         <p class="settings-desc">
-          Choose which alerts you want. Times start from what your partner set; change frequency/times here if you prefer, or switch any alert off.
+          Choose which alerts you want on this device, and set how often and when. You can change or switch any alert off anytime.
         </p>
 
         <div class="notif-row" data-pref="receive_partner_period_logged">
@@ -294,7 +308,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js"></script>
   <script src="js/supabase.js?v=14"></script>
-  <script type="module" src="js/notifications.js?v=19"></script>
+  <script type="module" src="js/notifications.js?v=20"></script>
 
 </body>
 </html>
