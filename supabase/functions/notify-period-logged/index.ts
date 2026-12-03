@@ -8,6 +8,8 @@ import {
   displayName
 } from "../_shared/push.ts"
 
+// Owner no longer gates partner alerts — only the partner’s Receive prefs matter.
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders })
@@ -33,17 +35,7 @@ Deno.serve(async (req) => {
     return jsonResponse({ error: "start_date (YYYY-MM-DD) required" }, 400)
   }
 
-  const { data: ownerPrefsRow } = await admin
-    .from("notification_prefs")
-    .select("enabled, prefs")
-    .eq("user_id", user.id)
-    .maybeSingle()
-
-  const ownerPrefs = mergeDefaultPrefs(ownerPrefsRow?.prefs as Record<string, Record<string, unknown>>)
-  if (!ownerPrefsRow?.enabled || !prefOn(ownerPrefs, "partner_period_logged")) {
-    return jsonResponse({ ok: true, sent: 0, reason: "owner_disabled" })
-  }
-
+  // Partner alone chooses what to receive — no owner “For partner” gate.
   const { data: profile } = await admin
     .from("profiles")
     .select("display_name")

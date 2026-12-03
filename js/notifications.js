@@ -14,7 +14,7 @@ import {
   normalizeHours,
   DEFAULT_HOUR_PRESETS,
   MAX_FREQUENCY
-} from "./notificationPrefs.js?v=14"
+} from "./notificationPrefs.js?v=18"
 
 const supabase = window.supabaseClient
 
@@ -102,9 +102,14 @@ function readHoursFromRow(row, frequency) {
 }
 
 function syncRowConfigVisibility(row) {
-  const on = row.querySelector(".notif-on-toggle")?.checked
   const config = row.querySelector(".notif-row-config")
   if (!config) return
+  // Timing-only rows (owner partner days-before) are always visible.
+  if (row.dataset.timingOnly === "1") {
+    config.classList.remove("hidden")
+    return
+  }
+  const on = row.querySelector(".notif-on-toggle")?.checked
   config.classList.toggle("hidden", !on)
 }
 
@@ -172,8 +177,9 @@ function readPrefsFromForm(base) {
     delete next.evening
     delete next.hour1
 
-    const on = Boolean(row.querySelector(".notif-on-toggle")?.checked)
-    next.on = on
+    const onToggle = row.querySelector(".notif-on-toggle")
+    // Timing-only owner rows have no on/off — partner Receive gates delivery.
+    next.on = onToggle ? Boolean(onToggle.checked) : true
 
     const daysEl = row.querySelector("[data-key='days_before']")
     if (daysEl) {
@@ -186,7 +192,7 @@ function readPrefsFromForm(base) {
         1
       )
       next.frequency = frequency
-      next.hours = on
+      next.hours = next.on
         ? readHoursFromRow(row, frequency)
         : normalizeHours(next.hours, frequency)
     } else {

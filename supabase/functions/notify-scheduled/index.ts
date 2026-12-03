@@ -438,12 +438,13 @@ Deno.serve(async (req) => {
         const partnerToday = dateInTimezone(partnerTz, now)
         const partnerUrl = `./partner.html?owner=${encodeURIComponent(userId)}`
 
+        // Partner alone chooses Receive types/times. Owner prefs only supply
+        // “days before” timing for these alerts (defaults if unset).
         if (
-          prefOn(prefs, "partner_fertile_window") &&
           prefOn(partnerPrefs, "receive_partner_fertile_window") &&
           fertileStart
         ) {
-          const days = Number(prefs.partner_fertile_window.days_before) || 2
+          const days = Number(prefs.partner_fertile_window?.days_before) || 2
           const rem = daysUntilInWindow(fertileStart, partnerToday, days)
           if (rem != null) {
             for (const partnerSlot of dueSlotsToday(
@@ -467,11 +468,10 @@ Deno.serve(async (req) => {
         }
 
         if (
-          prefOn(prefs, "partner_safe_after_fertile") &&
           prefOn(partnerPrefs, "receive_partner_safe_after_fertile") &&
           safeStart
         ) {
-          const days = Number(prefs.partner_safe_after_fertile.days_before) || 2
+          const days = Number(prefs.partner_safe_after_fertile?.days_before) || 2
           const rem = daysUntilInWindow(safeStart, partnerToday, days)
           if (rem != null) {
             for (const partnerSlot of dueSlotsToday(
@@ -494,11 +494,8 @@ Deno.serve(async (req) => {
           }
         }
 
-        if (
-          prefOn(prefs, "partner_period_expected") &&
-          prefOn(partnerPrefs, "receive_partner_period_expected")
-        ) {
-          const days = Number(prefs.partner_period_expected.days_before) || 3
+        if (prefOn(partnerPrefs, "receive_partner_period_expected")) {
+          const days = Number(prefs.partner_period_expected?.days_before) || 3
           const state = periodReminderState(nextPeriod, partnerToday, days)
           if (state) {
             for (const partnerSlot of dueSlotsToday(

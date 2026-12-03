@@ -54,10 +54,11 @@ supabase functions deploy notify-scheduled --no-verify-jwt
 2. Set a **Display name** under Settings → Account.
 3. Gear menu → **Notifications** → enable → allow browser prompt.
 4. Configure toggles → **Save**.
-5. Log a period to test partner “period logged” (partner must have receive + master ON).
+5. Log a period to test partner “period logged” (partner must have Receive + master ON).
 
 ## Notes
 
-- Partner pushes require **both** sides: owner “For partner” type ON **and** partner “Receive” type ON.
+- Partner chooses what to receive on their device (Receive). Owner only sets “days before” timing.
+- Partner schedule defaults to once a day at 20:00 until they change it.
 - iOS requires Bloom on the Home Screen for Web Push.
 - Period-logged alerts work without the cron; timed alerts need the GitHub Actions hourly job.
