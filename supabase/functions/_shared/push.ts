@@ -86,18 +86,7 @@ function normalizePrefEntry(
   const hasSchedule =
     key.startsWith("self_") ||
     key.startsWith("receive_partner_") ||
-    false
-
-  // Partner allow-list timed types: on + days_before only
-  if (key.startsWith("partner_") && key !== "partner_period_logged") {
-    const d = Number(base.days_before)
-    return {
-      on: Boolean(base.on),
-      days_before: Number.isFinite(d)
-        ? Math.min(7, Math.max(1, Math.round(d)))
-        : Number(fallback.days_before) || 2
-    }
-  }
+    (key.startsWith("partner_") && key !== "partner_period_logged")
 
   let frequency = clampFrequency(base.frequency, 1)
   let hours = normalizeHours(base.hours, frequency)
@@ -127,13 +116,40 @@ function normalizePrefEntry(
       ? Math.min(7, Math.max(1, Math.round(d)))
       : Number(fallback.days_before) || 2
   }
+  if (base.customized) out.customized = true
 
-  // Instant receive / self without schedule shouldn't happen for hasSchedule keys
-  if (!hasSchedule && !key.startsWith("self_")) {
+  if (!hasSchedule) {
     delete out.frequency
     delete out.hours
   }
   return out
+}
+
+const OWNER_TO_RECEIVE: Record<string, string> = {
+  partner_fertile_window: "receive_partner_fertile_window",
+  partner_safe_after_fertile: "receive_partner_safe_after_fertile",
+  partner_period_expected: "receive_partner_period_expected"
+}
+
+/** Partner delivery hours: their override if customized, else owner's suggested times. */
+export function hoursForPartnerAlert(
+  ownerPrefs: PrefsMap,
+  partnerPrefs: PrefsMap,
+  ownerKey: string
+): number[] {
+  const receiveKey = OWNER_TO_RECEIVE[ownerKey]
+  const receive = (receiveKey && partnerPrefs[receiveKey]) || {}
+  if (receive.customized) {
+    return hoursForPref(partnerPrefs, receiveKey)
+  }
+  const ownerEntry = ownerPrefs[ownerKey] || {}
+  if (Array.isArray(ownerEntry.hours) && (ownerEntry.hours as unknown[]).length) {
+    return normalizeHours(
+      ownerEntry.hours,
+      Number(ownerEntry.frequency) || (ownerEntry.hours as unknown[]).length
+    )
+  }
+  return hoursForPref(partnerPrefs, receiveKey)
 }
 
 export function mergeDefaultPrefs(stored: PrefsMap | null | undefined): PrefsMap {
@@ -160,9 +176,24 @@ export function mergeDefaultPrefs(stored: PrefsMap | null | undefined): PrefsMap
       hours: [20]
     },
     partner_period_logged: { on: false },
-    partner_fertile_window: { on: false, days_before: 2 },
-    partner_safe_after_fertile: { on: false, days_before: 2 },
-    partner_period_expected: { on: false, days_before: 3 },
+    partner_fertile_window: {
+      on: true,
+      days_before: 2,
+      frequency: 1,
+      hours: [20]
+    },
+    partner_safe_after_fertile: {
+      on: true,
+      days_before: 2,
+      frequency: 1,
+      hours: [20]
+    },
+    partner_period_expected: {
+      on: true,
+      days_before: 3,
+      frequency: 1,
+      hours: [20]
+    },
     receive_partner_period_logged: { on: true },
     receive_partner_fertile_window: {
       on: true,

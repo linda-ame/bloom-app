@@ -13,8 +13,9 @@ import {
   clampFrequency,
   normalizeHours,
   DEFAULT_HOUR_PRESETS,
-  MAX_FREQUENCY
-} from "./notificationPrefs.js?v=18"
+  MAX_FREQUENCY,
+  OWNER_PARTNER_SCHEDULE_MAP
+} from "./notificationPrefs.js?v=19"
 
 const supabase = window.supabaseClient
 
@@ -192,17 +193,49 @@ function readPrefsFromForm(base) {
         1
       )
       next.frequency = frequency
-      next.hours = next.on
-        ? readHoursFromRow(row, frequency)
-        : normalizeHours(next.hours, frequency)
+      next.hours =
+        next.on || row.dataset.timingOnly === "1"
+          ? readHoursFromRow(row, frequency)
+          : normalizeHours(next.hours, frequency)
     } else {
       delete next.frequency
       delete next.hours
     }
 
+    // Partner saving Receive schedule = they own the times from now on.
+    if (key.startsWith("receive_partner_") && row.dataset.hasSchedule === "1") {
+      next.customized = true
+    }
+
     prefs[key] = next
   })
   return prefs
+}
+
+async function applyOwnerScheduleDefaultsForPartner(supabase, ownerId, prefs) {
+  if (!ownerId) return prefs
+  const { data, error } = await supabase.rpc("get_owner_partner_alert_timing", {
+    p_owner_id: ownerId
+  })
+  if (error || !data || typeof data !== "object") {
+    if (error) console.error("get_owner_partner_alert_timing:", error)
+    return prefs
+  }
+
+  const next = mergePrefs(prefs)
+  for (const receiveKey of Object.values(OWNER_PARTNER_SCHEDULE_MAP)) {
+    const current = next[receiveKey] || {}
+    if (current.customized) continue
+    const suggested = data[receiveKey]
+    if (!suggested) continue
+    const frequency = clampFrequency(suggested.frequency, 1)
+    next[receiveKey] = {
+      ...current,
+      frequency,
+      hours: normalizeHours(suggested.hours, frequency)
+    }
+  }
+  return next
 }
 
 function setDetailsVisible(on) {
@@ -281,6 +314,15 @@ async function initNotifications() {
   document.getElementById("receiveSection")?.classList.toggle("hidden", !isPartner)
 
   let { enabled, prefs } = await fetchNotificationPrefs(supabase, user.id)
+
+  if (isPartner && partners[0]?.owner_id) {
+    prefs = await applyOwnerScheduleDefaultsForPartner(
+      supabase,
+      partners[0].owner_id,
+      prefs
+    )
+  }
+
   applyPrefsToForm(prefs)
   wireRowInteractions()
 

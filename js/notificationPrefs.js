@@ -62,9 +62,24 @@ export function defaultNotificationPrefs() {
       hours: [20]
     },
     partner_period_logged: { on: false },
-    partner_fertile_window: { on: false, days_before: 2 },
-    partner_safe_after_fertile: { on: false, days_before: 2 },
-    partner_period_expected: { on: false, days_before: 3 },
+    partner_fertile_window: {
+      on: true,
+      days_before: 2,
+      frequency: 1,
+      hours: [20]
+    },
+    partner_safe_after_fertile: {
+      on: true,
+      days_before: 2,
+      frequency: 1,
+      hours: [20]
+    },
+    partner_period_expected: {
+      on: true,
+      days_before: 3,
+      frequency: 1,
+      hours: [20]
+    },
     receive_partner_period_logged: { on: true },
     receive_partner_fertile_window: {
       on: true,
@@ -84,21 +99,17 @@ export function defaultNotificationPrefs() {
   }
 }
 
+/** Owner timing prefs → partner Receive keys */
+export const OWNER_PARTNER_SCHEDULE_MAP = {
+  partner_fertile_window: "receive_partner_fertile_window",
+  partner_safe_after_fertile: "receive_partner_safe_after_fertile",
+  partner_period_expected: "receive_partner_period_expected"
+}
+
 function normalizePrefEntry(key, value, fallback) {
   const base = { ...fallback, ...(value || {}) }
   if (key === "partner_period_logged" || key === "receive_partner_period_logged") {
     return { on: Boolean(base.on) }
-  }
-
-  // Owner “for partner” allow-list: on + days_before only
-  if (key.startsWith("partner_")) {
-    const d = Number(base.days_before)
-    return {
-      on: Boolean(base.on),
-      days_before: Number.isFinite(d)
-        ? Math.min(7, Math.max(1, Math.round(d)))
-        : fallback.days_before || 2
-    }
   }
 
   let frequency = clampFrequency(base.frequency, 1)
@@ -127,6 +138,7 @@ function normalizePrefEntry(key, value, fallback) {
     out.days_before =
       Number.isFinite(d) ? Math.min(7, Math.max(1, Math.round(d))) : fallback.days_before || 2
   }
+  if (base.customized) out.customized = true
   return out
 }
 

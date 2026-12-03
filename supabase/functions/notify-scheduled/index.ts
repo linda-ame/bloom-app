@@ -5,6 +5,7 @@ import {
   mergeDefaultPrefs,
   prefOn,
   hoursForPref,
+  hoursForPartnerAlert,
   sendPushToUser,
   displayName,
   ymd,
@@ -448,7 +449,7 @@ Deno.serve(async (req) => {
           const rem = daysUntilInWindow(fertileStart, partnerToday, days)
           if (rem != null) {
             for (const partnerSlot of dueSlotsToday(
-              hoursForPref(partnerPrefs, "receive_partner_fertile_window"),
+              hoursForPartnerAlert(prefs, partnerPrefs, "partner_fertile_window"),
               partnerHour
             )) {
               totalSent += await maybeSend(
@@ -475,7 +476,11 @@ Deno.serve(async (req) => {
           const rem = daysUntilInWindow(safeStart, partnerToday, days)
           if (rem != null) {
             for (const partnerSlot of dueSlotsToday(
-              hoursForPref(partnerPrefs, "receive_partner_safe_after_fertile"),
+              hoursForPartnerAlert(
+                prefs,
+                partnerPrefs,
+                "partner_safe_after_fertile"
+              ),
               partnerHour
             )) {
               totalSent += await maybeSend(
@@ -499,7 +504,11 @@ Deno.serve(async (req) => {
           const state = periodReminderState(nextPeriod, partnerToday, days)
           if (state) {
             for (const partnerSlot of dueSlotsToday(
-              hoursForPref(partnerPrefs, "receive_partner_period_expected"),
+              hoursForPartnerAlert(
+                prefs,
+                partnerPrefs,
+                "partner_period_expected"
+              ),
               partnerHour
             )) {
               totalSent += await maybeSend(
