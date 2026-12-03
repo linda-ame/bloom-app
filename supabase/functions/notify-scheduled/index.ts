@@ -131,6 +131,36 @@ async function markSent(
   )
 }
 
+function isPlausibleCycleLength(n: number) {
+  return Number.isFinite(n) && n >= 15 && n <= 45
+}
+
+/** Match calendar/cycleEngine: average recent plausible lengths, ignore bad rows (e.g. length 1). */
+function averageCycleLength(
+  cycles: { start_date: string; cycle_length: number | null }[] | null | undefined,
+  fallback: number
+) {
+  const sorted = [...(cycles || [])].sort(
+    (a, b) => new Date(a.start_date).getTime() - new Date(b.start_date).getTime()
+  )
+  const lengths: number[] = []
+  for (let i = 1; i < sorted.length; i++) {
+    const stored = Number(sorted[i].cycle_length)
+    if (isPlausibleCycleLength(stored)) {
+      lengths.push(stored)
+      continue
+    }
+    const days = daysBetween(
+      new Date(`${sorted[i - 1].start_date}T12:00:00`),
+      new Date(`${sorted[i].start_date}T12:00:00`)
+    )
+    if (isPlausibleCycleLength(days)) lengths.push(days)
+  }
+  const recent = lengths.slice(-6)
+  if (!recent.length) return fallback
+  return Math.round(recent.reduce((a, b) => a + b, 0) / recent.length)
+}
+
 async function loadCycleContext(admin: ReturnType<typeof adminClient>, ownerId: string) {
   const { data: profile } = await admin
     .from("profiles")
@@ -151,22 +181,14 @@ async function loadCycleContext(admin: ReturnType<typeof adminClient>, ownerId: 
     .select("start_date, cycle_length")
     .eq("user_id", ownerId)
     .order("start_date", { ascending: false })
-    .limit(5)
+    .limit(12)
 
   let periodStart = new Date(`${String(profile.last_period_start).slice(0, 10)}T12:00:00`)
-  let cycleLength = Number(profile.cycle_length)
   const periodLength = Number(profile.period_length)
+  let cycleLength = averageCycleLength(cycles, Number(profile.cycle_length) || 28)
 
   if (cycles && cycles.length > 0) {
     periodStart = new Date(`${cycles[0].start_date}T12:00:00`)
-    if (cycles[0].cycle_length != null) {
-      cycleLength = Number(cycles[0].cycle_length)
-    } else if (cycles.length > 1) {
-      cycleLength = daysBetween(
-        new Date(`${cycles[1].start_date}T12:00:00`),
-        periodStart
-      )
-    }
   }
 
   const ovulation = calcOvulationDate(periodStart, cycleLength)
